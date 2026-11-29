@@ -1,11 +1,11 @@
-FROM node:24-bookworm-slim AS ui
+FROM node:26-bookworm-slim AS ui
 WORKDIR /src/web
 COPY web/package*.json ./
 RUN npm ci
 COPY web/ ./
 RUN npm run build
 
-FROM golang:1.26.11-bookworm AS build
+FROM golang:1.27.4-bookworm AS build
 WORKDIR /src/server
 COPY server/go.* ./
 RUN go mod download
