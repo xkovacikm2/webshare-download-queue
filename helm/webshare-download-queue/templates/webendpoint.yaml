@@ -1,0 +1,14 @@
+{{- if .Values.webEndpoint.enabled }}
+# WebEndpoint is cluster-scoped: its name must be unique across all namespaces.
+apiVersion: apps.kovko.top/v1alpha1
+kind: WebEndpoint
+metadata:
+  name: {{ printf "%s-webendpoint" (include "webshare-download-queue.fullname" .) | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "webshare-download-queue.labels" . | nindent 4 }}
+spec:
+  name: {{ required "webEndpoint.name is required" .Values.webEndpoint.name | quote }}
+  description: {{ required "webEndpoint.description is required" .Values.webEndpoint.description | quote }}
+  url: {{ include "webshare-download-queue.webEndpointUrl" . | quote }}
+  icon: {{ include "webshare-download-queue.webEndpointIcon" . | quote }}
+{{- end }}

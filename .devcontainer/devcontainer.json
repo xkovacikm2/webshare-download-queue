@@ -1,0 +1,42 @@
+{
+  "name": "Webshare Download Queue",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspace/webshare-download-queue",
+  "features": {
+    "ghcr.io/devcontainers-extra/features/go-task:1": {}
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "golang.go",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "runem.lit-plugin",
+        "ms-playwright.playwright",
+        "ms-azuretools.vscode-containers",
+        "cweijan.vscode-database-client2",
+        "task.vscode-task"
+      ],
+      "mcp": {
+        "servers": {
+          "github": {
+            "type": "http",
+            "url": "https://api.githubcopilot.com/mcp/"
+          }
+        }
+      }
+    }
+  },
+  "forwardPorts": [
+    8080,
+    5173,
+    5432,
+    "sftp:22"
+  ],
+  "postCreateCommand": {
+    "init": "bash .devcontainer/init.sh",
+    "gitconfigPermission": "install -m 600 /home/vscode/.gitconfig-copy /home/vscode/.gitconfig"
+  },
+  "remoteUser": "vscode"
+}

@@ -1,0 +1,94 @@
+{{- if .Values.ingress.enabled }}
+{{- $fullname := include "__CHART__.fullname" . }}
+{{- $match := include "__CHART__.routeMatch" . }}
+{{- if .Values.ingress.httpOnly }}
+# HTTP only: TLS terminates upstream, so serve plain HTTP and never redirect.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "__CHART__.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - {{ .Values.ingress.entryPoints.web }}
+  routes:
+    - kind: Rule
+      match: {{ $match | quote }}
+      {{- with .Values.ingress.middlewares }}
+      middlewares:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      services:
+        - name: {{ $fullname }}
+          port: {{ .Values.service.port }}
+{{- else }}
+{{- $tlsSecretName := include "__CHART__.tlsSecretName" . }}
+{{- if not .Values.ingress.tls.secretName }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $fullname }}-tls
+  labels:
+    {{- include "__CHART__.labels" . | nindent 4 }}
+spec:
+  secretName: {{ $tlsSecretName }}
+  issuerRef:
+    name: {{ required "ingress.tls.issuer is required in HTTPS mode unless ingress.tls.secretName is set" .Values.ingress.tls.issuer }}
+    kind: ClusterIssuer
+  dnsNames:
+    - {{ .Values.ingress.hostname | quote }}
+---
+{{- end }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $fullname }}-redirect-https
+  labels:
+    {{- include "__CHART__.labels" . | nindent 4 }}
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ $fullname }}-http-redirect
+  labels:
+    {{- include "__CHART__.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - {{ .Values.ingress.entryPoints.web }}
+  routes:
+    - kind: Rule
+      match: {{ $match | quote }}
+      middlewares:
+        - name: {{ $fullname }}-redirect-https
+      services:
+        - name: {{ $fullname }}
+          port: {{ .Values.service.port }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ $fullname }}-https
+  labels:
+    {{- include "__CHART__.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - {{ .Values.ingress.entryPoints.websecure }}
+  routes:
+    - kind: Rule
+      match: {{ $match | quote }}
+      {{- with .Values.ingress.middlewares }}
+      middlewares:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      services:
+        - name: {{ $fullname }}
+          port: {{ .Values.service.port }}
+  tls:
+    secretName: {{ $tlsSecretName }}
+{{- end }}
+{{- end }}

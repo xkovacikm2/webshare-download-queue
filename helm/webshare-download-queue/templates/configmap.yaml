@@ -1,0 +1,18 @@
+{{- if or .Values.env .Values.postgresql.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "webshare-download-queue.fullname" . }}
+  labels:
+    {{- include "webshare-download-queue.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.env }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+  {{- if .Values.postgresql.enabled }}
+  POSTGRES_HOST: {{ include "webshare-download-queue.postgresqlHost" . | quote }}
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: {{ .Values.postgresql.auth.database | quote }}
+  POSTGRES_USER: {{ .Values.postgresql.auth.username | quote }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,16 @@
+{
+  "name": "webshare-queue-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24.19.4",
+    "@types/ssh2-sftp-client": "^9.0.6",
+    "ssh2-sftp-client": "^12.1.1",
+    "typescript": "^7.0.2"
+  }
+}

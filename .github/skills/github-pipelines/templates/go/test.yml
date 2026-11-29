@@ -1,0 +1,125 @@
+name: Tests
+
+# The Docker workflow listens for this workflow by name: keep `name: Tests`.
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  go-test:
+    runs-on: ubuntu-latest
+
+    # Remove the services block when the tests need no database.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: <APP_SLUG>_test
+        ports:
+          - 5432:5432
+        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # ./internal/... avoids the web package whose go:embed needs a built frontend.
+      - name: Run Go tests
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/<APP_SLUG>_test?sslmode=disable
+        run: go test ./internal/...
+
+  # Remove this job when the app has no frontend.
+  web-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: web
+
+      - name: Run unit tests
+        run: npm test
+        working-directory: web
+
+      - name: Build
+        run: npm run build
+        working-directory: web
+
+  # Remove this job when the app has no Playwright suite.
+  # Expects the Playwright config (webServer) to start the app itself.
+  e2e:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: <APP_SLUG>_e2e
+        ports:
+          - 5432:5432
+        options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
+
+    env:
+      E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/<APP_SLUG>_e2e?sslmode=disable
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: web
+
+      - name: Install e2e dependencies
+        run: npm ci && npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      - name: Run e2e suite
+        run: npx playwright test
+        working-directory: e2e
+
+      - name: Keep Playwright traces
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright
+          path: e2e/test-results
+          if-no-files-found: ignore

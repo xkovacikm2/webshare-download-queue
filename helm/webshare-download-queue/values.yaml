@@ -1,0 +1,135 @@
+# Default values for webshare-download-queue.
+# Real hostnames and secrets belong in the repository's gitignored kovkotop-values.yaml:
+#   helm upgrade --install webshare-download-queue ./helm/webshare-download-queue -f kovkotop-values.yaml
+
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 1
+
+image:
+  repository: hocikto19/webshare-download-queue
+  # CI publishes :latest, so Always makes every rollout pull the newest build.
+  tag: latest
+  pullPolicy: Always
+
+imagePullSecrets: []
+
+# Port the app listens on inside the container (exposed as the "http" port).
+containerPort: 8080
+
+service:
+  type: ClusterIP
+  port: 8080
+
+# Override the image entrypoint or arguments; leave empty to use the image defaults.
+command: []
+args: []
+
+# Non-secret environment variables, stored in a ConfigMap.
+env:
+  SFTP_HOST: ""
+  SFTP_PORT: "22"
+  SFTP_USERNAME: ""
+  TRUSTED_PROXIES: ""
+
+# Secret environment variables, stored in a Secret. Every listed key needs a non-empty value;
+# keep real values only in the gitignored environment values file.
+secretEnv:
+  APP_PASSWORD: ""
+  SFTP_PASSWORD: ""
+
+persistence:
+  staging:
+    size: 20Gi
+    storageClassName: ""
+
+livenessProbe:
+  httpGet:
+    path: /up
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 10
+
+readinessProbe:
+  httpGet:
+    path: /up
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 5
+
+resources: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  fsGroup: 65532
+  seccompProfile: {type: RuntimeDefault}
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Runs in an init container once PostgreSQL is reachable, with the same environment as the app.
+migrate:
+  enabled: true
+  command: ["/app", "migrate"]
+
+postgresql:
+  # false: use an existing server. Set secretEnv.DATABASE_URL in a private values file;
+  # the app and migrate init container both read the URL from the release Secret.
+  enabled: true
+  image:
+    repository: postgres
+    tag: "16-alpine"
+    pullPolicy: IfNotPresent
+  auth:
+    database: webshare_download_queue_production
+    username: webshare_download_queue
+    # Bundled database only. Must be URL-safe (openssl rand -hex 24).
+    password: ""
+  # Env var that receives the connection URL; set to "" to skip it.
+  databaseUrlEnv: DATABASE_URL
+  # Query string appended to the connection URL, e.g. "sslmode=disable" for Go pgx or lib/pq.
+  databaseUrlParams: "sslmode=disable"
+  storage:
+    size: 1Gi
+    # kovko.top uses microk8s-hostpath; empty uses the cluster default.
+    storageClassName: ""
+  resources: {}
+
+# Traefik IngressRoute routing.
+ingress:
+  enabled: true
+  # true:  HTTP only. One IngressRoute on the web entry point, no redirect and no certificate.
+  #        Use when TLS terminates upstream (kovko.top is behind Cloudflare).
+  # false: HTTPS. IngressRoute with TLS on the websecure entry point, and the web entry point
+  #        permanently redirects to HTTPS.
+  httpOnly: false
+  hostname: webshare-download-queue.example.com
+  # Optional path prefix; leave empty to serve the whole host.
+  pathPrefix: ""
+  entryPoints:
+    web: web
+    websecure: websecure
+  tls:
+    # cert-manager ClusterIssuer that issues the certificate in HTTPS mode.
+    issuer: letsencrypt-prod
+    # Existing TLS secret to use instead of issuing a Certificate, for example the
+    # certificate of the frontend served on the same host.
+    secretName: ""
+  # Extra Traefik middlewares for the serving route, e.g. [{name: rate-limit, namespace: default}].
+  middlewares: []
+
+# Registers the app in the app launcher (cluster-scoped WebEndpoint resource).
+webEndpoint:
+  enabled: true
+  name: "Webshare Download Queue"
+  description: "Queue anonymous Webshare downloads for SFTP delivery"
+  # Defaults to https://<ingress.hostname><ingress.pathPrefix>.
+  url: ""
+  # Image URL rendered as <img src>; defaults to <url>/icon.svg.
+  icon: ""

@@ -1,0 +1,71 @@
+services:
+  app:
+    image: localhost/webshare-download-queue-devcontainer:latest
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
+    # Rootless Podman: map host UID/GID to the container's vscode user so the bind-mounted workspace is writable.
+    userns_mode: keep-id
+    volumes:
+      - ../:/workspace/webshare-download-queue:cached
+      - staging-data:/data/staging
+      - type: bind
+        source: ~/.ssh
+        target: /home/vscode/.ssh
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ~/.gitconfig
+        target: /home/vscode/.gitconfig-copy
+        read_only: true
+        bind:
+          create_host_path: false
+    command: sleep infinity
+    environment:
+      APP_PASSWORD: development-only-app-password
+      DATABASE_URL: postgres://postgres:postgres@db:5432/webshare_download_queue?sslmode=disable
+      TEST_DATABASE_URL: postgres://postgres:postgres@db:5432/webshare_download_queue_test?sslmode=disable
+      SFTP_HOST: sftp
+      SFTP_PORT: "22"
+      SFTP_USERNAME: webshare
+      SFTP_PASSWORD: development-only-sftp-password
+      TZ: Europe/Bratislava
+    depends_on:
+      db:
+        condition: service_healthy
+      sftp:
+        condition: service_started
+    networks:
+      - app-network
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: webshare_download_queue
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d webshare_download_queue"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - app-network
+
+  sftp:
+    image: atmoz/sftp:alpine
+    restart: unless-stopped
+    command: webshare:development-only-sftp-password:1001:1001:upload
+    networks:
+      - app-network
+
+volumes:
+  postgres-data:
+  staging-data:
+
+networks:
+  app-network:

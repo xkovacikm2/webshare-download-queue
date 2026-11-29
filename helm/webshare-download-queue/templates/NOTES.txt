@@ -1,0 +1,31 @@
+{{ .Chart.Name }} has been deployed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+{{- $fullname := include "webshare-download-queue.fullname" . }}
+{{- if .Values.ingress.enabled }}
+{{- if .Values.ingress.httpOnly }}
+
+Served over plain HTTP on the "{{ .Values.ingress.entryPoints.web }}" entry point (TLS terminated upstream):
+  http://{{ .Values.ingress.hostname }}{{ .Values.ingress.pathPrefix }}
+{{- else }}
+
+Served over HTTPS; HTTP requests are permanently redirected:
+  https://{{ .Values.ingress.hostname }}{{ .Values.ingress.pathPrefix }}
+{{- if not .Values.ingress.tls.secretName }}
+
+Check the certificate:
+  kubectl get certificate -n {{ .Release.Namespace }} {{ $fullname }}-tls
+{{- end }}
+{{- end }}
+{{- else }}
+
+Ingress is disabled. Reach the app with:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ $fullname }} 8080:{{ .Values.service.port }}
+{{- end }}
+{{- if .Values.webEndpoint.enabled }}
+
+Registered in the app launcher as "{{ .Values.webEndpoint.name }}":
+  kubectl get webendpoint {{ printf "%s-webendpoint" $fullname | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+Pods and logs:
+  kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+  kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=web

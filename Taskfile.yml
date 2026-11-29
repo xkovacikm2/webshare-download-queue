@@ -1,0 +1,30 @@
+version: '3'
+
+tasks:
+  web:
+    desc: Install frontend dependencies and build embedded assets
+    dir: web
+    cmds: [npm ci, npm run build]
+  build:
+    desc: Build the frontend and Go server binary
+    deps: [web]
+    dir: server
+    cmds: [go build -o ../bin/webshare-download-queue ./cmd/webshare-download-queue]
+  migrate:
+    desc: Apply PostgreSQL migrations
+    deps: [build]
+    cmds: [bin/webshare-download-queue migrate]
+  serve:
+    desc: Build, migrate and run the application
+    deps: [migrate]
+    cmds: [bin/webshare-download-queue serve]
+  test:
+    desc: Run frontend and Go tests
+    deps: [web]
+    cmds:
+      - cd web && npm test
+      - cd server && go vet ./... && go test ./...
+  e2e:
+    desc: Run browser tests against PostgreSQL and SFTP fixtures
+    cmds:
+      - cd e2e && npm ci && npx playwright install chromium && npm test

@@ -1,0 +1,16 @@
+#@if !api
+{{- if .Values.webEndpoint.enabled }}
+# WebEndpoint is cluster-scoped: its name must be unique across all namespaces.
+apiVersion: apps.kovko.top/v1alpha1
+kind: WebEndpoint
+metadata:
+  name: {{ printf "%s-webendpoint" (include "__CHART__.fullname" .) | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "__CHART__.labels" . | nindent 4 }}
+spec:
+  name: {{ required "webEndpoint.name is required" .Values.webEndpoint.name | quote }}
+  description: {{ required "webEndpoint.description is required" .Values.webEndpoint.description | quote }}
+  url: {{ include "__CHART__.webEndpointUrl" . | quote }}
+  icon: {{ include "__CHART__.webEndpointIcon" . | quote }}
+{{- end }}
+#@endif

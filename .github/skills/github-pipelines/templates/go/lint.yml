@@ -1,0 +1,62 @@
+name: Lint
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-go:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # Only when the Go binary embeds the frontend (go:embed web/dist):
+      # the Go packages do not compile until the frontend is built.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build frontend for go:embed
+        run: npm ci && npm run build
+        working-directory: web
+
+      - name: golangci-lint
+        run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest run ./...
+
+  # Remove this job when the app has no frontend.
+  lint-ts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+
+      - name: Typecheck frontend
+        run: npm ci && npm run typecheck
+        working-directory: web
+
+      # Remove when there is no e2e suite.
+      - name: Typecheck e2e suite
+        run: npm ci && npx tsc -p .
+        working-directory: e2e

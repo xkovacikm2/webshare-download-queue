@@ -1,0 +1,8 @@
+node_modules/
+dist/
+bin/
+test-results/
+playwright-report/
+kovkotop-values.yaml
+.env
+**/.test-work/

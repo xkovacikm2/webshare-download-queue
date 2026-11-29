@@ -1,0 +1,24 @@
+#@if postgresql
+{{- if or .Values.env .Values.postgresql.enabled }}
+#@else
+{{- if .Values.env }}
+#@endif
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "__CHART__.fullname" . }}
+  labels:
+    {{- include "__CHART__.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.env }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+#@if postgresql
+  {{- if .Values.postgresql.enabled }}
+  POSTGRES_HOST: {{ include "__CHART__.postgresqlHost" . | quote }}
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: {{ .Values.postgresql.auth.database | quote }}
+  POSTGRES_USER: {{ .Values.postgresql.auth.username | quote }}
+  {{- end }}
+#@endif
+{{- end }}
