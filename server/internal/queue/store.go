@@ -132,6 +132,12 @@ func (s Store) List(ctx context.Context) ([]Download, error) {
 	return pgx.CollectRows(rows, pgx.RowToStructByName[Download])
 }
 
+// ClearCompleted removes delivery history without touching the delivered files.
+func (s Store) ClearCompleted(ctx context.Context) error {
+	_, err := s.DB.Exec(ctx, "DELETE FROM downloads WHERE status='completed'")
+	return err
+}
+
 // Requeue restarts a failed item at the failed stage only.
 func (s Store) Requeue(ctx context.Context, id int64) error {
 	cmd, err := s.DB.Exec(ctx, `UPDATE downloads SET status=CASE failed_stage WHEN 'upload' THEN 'downloaded' ELSE 'queued' END,

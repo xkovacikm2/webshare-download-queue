@@ -4,6 +4,8 @@ A password-protected queue for anonymous Webshare and Hellspy downloads with SFT
 
 The queue looks up the original filename and size at submission. When a worker claims the job, it parses the stored URL and resolves a fresh download link for each attempt; signed links are not stored. To support another site, implement [`source.Strategy`](./server/internal/source/source.go) (parse the file identifier, look up metadata, resolve a trusted link) and register its hostname in [`registeredSources`](./server/cmd/webshare-download-queue/main.go). No API, queue, or UI changes are needed.
 
+Use **Clear all** in the **Completed** header to remove all completed entries from the queue history. Delivered files stay on the SFTP server, and other transfers are unchanged.
+
 ## Run locally
 
 The recommended environment is the included VS Code dev container. It provides PostgreSQL and SFTP services; its application-only credentials are for development.

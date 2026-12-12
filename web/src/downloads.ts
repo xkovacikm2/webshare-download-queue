@@ -78,7 +78,7 @@ function downloadCard(item: Download, destination: string | undefined, busy: boo
     </article>`;
 }
 
-export function downloadSections(downloads: Download[], paths: Destination[], busy: boolean, onAction: OnAction) {
+export function downloadSections(downloads: Download[], paths: Destination[], busy: boolean, onAction: OnAction, onClearCompleted: () => void) {
   const names = new Map(paths.map(p => [p.id, p.name]));
   return groups.map(group => {
     const items = downloads.filter(d => group.statuses.includes(d.status));
@@ -86,6 +86,8 @@ export function downloadSections(downloads: Download[], paths: Destination[], bu
       <section class="queue-section" aria-labelledby=${`title-${group.id}`}>
         <header class="section-heading">
           <h2 id=${`title-${group.id}`}>${group.title}</h2><span class="count">${items.length}</span>
+          ${group.id === 'completed' ? html`
+            <button class="quiet" ?disabled=${busy || !items.length} @click=${onClearCompleted}>Clear all</button>` : nothing}
         </header>
         ${items.length ? html`<div class="card-list">${repeat(items, d => d.id,
           d => downloadCard(d, d.pathId === null ? undefined : names.get(d.pathId), busy, onAction))}</div>` :

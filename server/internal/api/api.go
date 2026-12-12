@@ -156,6 +156,12 @@ func New(store queue.Store, m *queue.Manager, s *auth.Service, sources source.Re
 		}
 	}
 	on("DELETE /api/paths/{id}", mutate(store.DeletePath))
+	on("DELETE /api/downloads/completed", func(w http.ResponseWriter, r *http.Request) error {
+		if err := store.ClearCompleted(r.Context()); err != nil {
+			return err
+		}
+		return reply(w, 204, nil)
+	})
 	on("DELETE /api/downloads/{id}", mutate(m.Remove))
 	on("POST /api/downloads/{id}/requeue", mutate(store.Requeue))
 	on("GET /api/downloads", func(w http.ResponseWriter, r *http.Request) error {
