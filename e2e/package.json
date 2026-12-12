@@ -7,7 +7,7 @@
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "^26.6.11",
     "@types/ssh2-sftp-client": "^9.0.6",
     "ssh2-sftp-client": "^12.1.1",
