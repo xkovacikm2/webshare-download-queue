@@ -13,11 +13,27 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/sync/errgroup"
-	"webshare-download-queue/internal/webshare"
+	"webshare-download-queue/internal/downloader"
+	"webshare-download-queue/internal/source"
 )
 
 type fetcher func(context.Context, Download, string, string, func(int64)) error
 type uploader func(context.Context, Download, string, func(int64)) (string, error)
+
+// FetchFrom selects the provider from the claimed job's source URL on every attempt.
+func FetchFrom(sources source.Registry) fetcher {
+	return func(ctx context.Context, j Download, part, final string, progress func(int64)) error {
+		file, err := sources.Parse(j.SourceURL)
+		if err != nil {
+			return err
+		}
+		link, err := file.Link(ctx)
+		if err != nil {
+			return err
+		}
+		return downloader.Fetch(ctx, link, part, final, j.SizeBytes, 30*time.Second, progress)
+	}
+}
 
 type transfer struct {
 	cancel context.CancelFunc
@@ -248,7 +264,7 @@ func (m *Manager) execute(ctx context.Context, j Download, a *transfer, upload b
 			_, err = m.store.DB.Exec(ctx, "UPDATE downloads SET status='downloaded',staging_file=$2,bytes_done=size_bytes,attempt=0 WHERE id=$1", j.ID, m.filename(j.ID, ".bin"))
 			return err
 		}
-		permanent := errors.Is(err, webshare.ErrPermanent)
+		permanent := errors.Is(err, source.ErrPermanent)
 		msg := err.Error()
 		m.mu.Lock()
 		n := a.bytes

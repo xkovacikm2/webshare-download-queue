@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -14,17 +15,25 @@ import (
 
 	"webshare-download-queue/internal/auth"
 	"webshare-download-queue/internal/dbtest"
+	"webshare-download-queue/internal/hellspy"
 	"webshare-download-queue/internal/queue"
+	"webshare-download-queue/internal/source"
 	"webshare-download-queue/internal/webshare"
 )
+
+type fixtureMetadata struct{ source.Strategy }
+
+func (fixtureMetadata) Info(context.Context, string) (source.Info, error) {
+	return source.Info{Name: "example", Size: 10}, nil
+}
 
 func TestSessionAndQueueAPI(t *testing.T) {
 	pool := dbtest.Pool(t)
 	store := queue.Store{DB: pool}
 	m := queue.NewManager(store, t.TempDir(), 2, nil, nil)
 	authn := auth.New(pool, "test-password", []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")})
-	h := New(store, m, authn, func(context.Context, string) (webshare.Info, error) {
-		return webshare.Info{Name: "example", Size: 10}, nil
+	h := New(store, m, authn, source.Registry{
+		"webshare.cz": fixtureMetadata{webshare.Client{}}, "hellspy.to": fixtureMetadata{hellspy.Client{}},
 	}, fstest.MapFS{"index.html": {Data: []byte("queue UI")}})
 	var cookie *http.Cookie
 	req := func(method, path, body string, want int) *httptest.ResponseRecorder {
@@ -65,6 +74,14 @@ func TestSessionAndQueueAPI(t *testing.T) {
 	const add = `{"url":"https://webshare.cz/#/file/test1/example","pathId":1}`
 	req("POST", "/api/downloads", add, 201)
 	req("POST", "/api/downloads", add, 409)
+	const hellspy = `{"url":"https://hellspy.to/video/84864e299028473a/2461091","pathId":1}`
+	req("POST", "/api/downloads", hellspy, 201)
+	req("POST", "/api/downloads", hellspy, 409)
+	items, err := store.List(t.Context())
+	if err != nil || len(items) != 2 || items[1].SourceURL != "https://hellspy.to/video/84864e299028473a/2461091" {
+		t.Fatalf("queued sources: %+v, %v", items, err)
+	}
+	req("DELETE", "/api/downloads/"+strconv.FormatInt(items[1].ID, 10), "", 204)
 	req("DELETE", "/api/paths/1", "", 409)
 	req("POST", "/api/downloads/1/requeue", "", 409)
 	req("DELETE", "/api/downloads/1", "", 204)

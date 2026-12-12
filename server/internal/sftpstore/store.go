@@ -19,7 +19,7 @@ import (
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
-	"webshare-download-queue/internal/webshare"
+	"webshare-download-queue/internal/source"
 )
 
 // Store describes an authenticated SFTP server. Host keys are intentionally
@@ -97,7 +97,7 @@ func (s *Store) connect(ctx context.Context) (*sftp.Client, func(), error) {
 // Upload streams a staging file to dir/name, adding a suffix instead of overwriting.
 func (s *Store) Upload(ctx context.Context, local, dir, name string, size int64, progress func(int64)) (result string, retErr error) {
 	dir = strings.TrimSpace(dir)
-	if !webshare.ValidFilename(name) || size < 0 || dir == "" ||
+	if !source.ValidFilename(name) || size < 0 || dir == "" ||
 		strings.ContainsRune(dir, 0) || hasParentComponent(dir) {
 		return "", errors.New("invalid remote destination or file size")
 	}

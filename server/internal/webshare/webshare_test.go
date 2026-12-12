@@ -8,16 +8,19 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"webshare-download-queue/internal/source"
 )
 
 func TestParseURL(t *testing.T) {
+	sources := source.Registry{"webshare.cz": Client{}}
 	for _, raw := range []string{
 		"https://webshare.cz/#/file/79F5Ly13z1/a-file",
 		"https://www.webshare.cz/#/file/79F5Ly13z1",
 	} {
-		id, err := ParseURL(raw)
-		if err != nil || id != "79F5Ly13z1" {
-			t.Errorf("ParseURL(%q) = %q, %v", raw, id, err)
+		file, err := sources.Parse(raw)
+		if err != nil || file.Ident != "79F5Ly13z1" {
+			t.Errorf("Parse(%q) = %q, %v", raw, file.Ident, err)
 		}
 	}
 	for _, raw := range []string{
@@ -27,7 +30,7 @@ func TestParseURL(t *testing.T) {
 		"https://webshare.cz/#/file/a%2Fb/slug", "https://webshare.cz/file/a/slug",
 		"file://webshare.cz/#/file/a/slug",
 	} {
-		if _, err := ParseURL(raw); err == nil {
+		if _, err := sources.Parse(raw); err == nil {
 			t.Errorf("accepted invalid URL %q", raw)
 		}
 	}
@@ -58,7 +61,7 @@ func TestAnonymousRequests(t *testing.T) {
 	defer srv.Close()
 	c := Client{BaseURL: srv.URL}
 	info, err := c.Info(t.Context(), "ok1")
-	if err != nil || info != (Info{Name: "A & B.zip", Size: 65}) {
+	if err != nil || info != (source.Info{Name: "A & B.zip", Size: 65}) {
 		t.Fatalf("Info = %#v, %v", info, err)
 	}
 	if link, err := c.Link(t.Context(), "ok1"); err != nil || link != "https://free.1.dl.wsfiles.cz/abc?x=1&y=2" {
@@ -93,7 +96,7 @@ func TestClassifyServiceErrors(t *testing.T) {
 			}))
 			defer s.Close()
 			_, err := (Client{BaseURL: s.URL}).Info(t.Context(), "test1")
-			if err == nil || errors.Is(err, ErrPermanent) != tc.permanent {
+			if err == nil || errors.Is(err, source.ErrPermanent) != tc.permanent {
 				t.Fatalf("expected permanent=%v, got %v", tc.permanent, err)
 			}
 		})

@@ -25,7 +25,7 @@ func TestPathsAndActiveIdent(t *testing.T) {
 	if err != nil || p.Path != "/upload/books" {
 		t.Fatalf("path: %+v %v", p, err)
 	}
-	add := func() (int64, error) { return s.Add(ctx, "abc", "url", "book", 3, p.ID) }
+	add := func() (int64, error) { return s.Add(ctx, "webshare.cz", "abc", "url", "book", 3, p.ID) }
 	id, err := add()
 	if err != nil {
 		t.Fatal(err)
@@ -33,17 +33,20 @@ func TestPathsAndActiveIdent(t *testing.T) {
 	if _, err = add(); !errors.Is(err, ErrConflict) {
 		t.Fatalf("duplicate: %v", err)
 	}
+	if _, err = s.Add(ctx, "other.test", "abc", "other-url", "other book", 7, p.ID); err != nil {
+		t.Fatalf("same identifier on a different site: %v", err)
+	}
 	if err = s.DeletePath(ctx, p.ID); !errors.Is(err, ErrConflict) {
 		t.Fatalf("in-use: %v", err)
 	}
-	if _, err = s.DB.Exec(ctx, "UPDATE downloads SET status='completed' WHERE id=$1", id); err != nil {
+	if _, err = s.DB.Exec(ctx, "UPDATE downloads SET status='completed' WHERE path_id=$1", p.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.DeletePath(ctx, p.ID); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := s.List(ctx)
-	if err != nil || len(rows) != 1 || rows[0].PathID != nil {
+	if err != nil || len(rows) != 2 || rows[0].ID != id || rows[0].PathID != nil {
 		t.Fatalf("history: %+v %v", rows, err)
 	}
 }
@@ -57,7 +60,7 @@ func TestWorkerRetryRoundsUploadAndManualRequeue(t *testing.T) {
 		t.Fatal(err)
 	}
 	add := func(ident string) int64 {
-		id, err := s.Add(ctx, ident, "url", ident, 3, p.ID)
+		id, err := s.Add(ctx, "webshare.cz", ident, "url", ident, 3, p.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,7 +149,7 @@ func TestRecoveryCapLockAndCancellation(t *testing.T) {
 	dir := t.TempDir()
 	var ids []int64
 	for i := range 4 {
-		id, err := s.Add(ctx, fmt.Sprint(i), "url", "file", 42, p.ID)
+		id, err := s.Add(ctx, "webshare.cz", fmt.Sprint(i), "url", "file", 42, p.ID)
 		if err != nil {
 			t.Fatal(err)
 		}

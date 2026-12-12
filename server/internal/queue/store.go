@@ -37,6 +37,7 @@ type Download struct {
 	ID          int64      `json:"id"`
 	Ident       string     `json:"ident"`
 	SourceURL   string     `db:"source_url" json:"sourceUrl"`
+	SourceHost  string     `db:"source_host" json:"-"`
 	Name        string     `json:"name"`
 	SizeBytes   int64      `db:"size_bytes" json:"sizeBytes"`
 	PathID      *int64     `db:"path_id" json:"pathId"`
@@ -115,10 +116,10 @@ func (s Store) DeletePath(ctx context.Context, id int64) error {
 	})
 }
 
-// Add appends a validated Webshare file at the back of the queue.
-func (s Store) Add(ctx context.Context, ident, url, name string, size, pathID int64) (int64, error) {
+// Add appends a validated file, deduplicating active identifiers within their provider.
+func (s Store) Add(ctx context.Context, host, ident, url, name string, size, pathID int64) (int64, error) {
 	var id int64
-	err := s.DB.QueryRow(ctx, "INSERT INTO downloads(ident,source_url,name,size_bytes,path_id) VALUES($1,$2,$3,$4,$5) RETURNING id", ident, url, name, size, pathID).Scan(&id)
+	err := s.DB.QueryRow(ctx, "INSERT INTO downloads(source_host,ident,source_url,name,size_bytes,path_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id", host, ident, url, name, size, pathID).Scan(&id)
 	return id, domainError(err)
 }
 

@@ -1,6 +1,8 @@
 # Webshare Download Queue
 
-A password-protected queue for anonymous Webshare downloads and SFTP delivery. The Go server embeds the Lit browser UI, stores queue state in PostgreSQL, stages files on a persistent local volume, and runs at most two downloads at once.
+A password-protected queue for anonymous Webshare and Hellspy downloads with SFTP delivery. Paste a Webshare file URL (`https://webshare.cz/#/file/<ident>/<name>`) or a public Hellspy video URL (`https://hellspy.to/video/<hash>/<id>`). The Go server embeds the Lit browser UI, stores queue state in PostgreSQL, stages files on a persistent local volume, and runs at most two downloads at once.
+
+The queue looks up the original filename and size at submission. When a worker claims the job, it parses the stored URL and resolves a fresh download link for each attempt; signed links are not stored. To support another site, implement [`source.Strategy`](./server/internal/source/source.go) (parse the file identifier, look up metadata, resolve a trusted link) and register its hostname in [`registeredSources`](./server/cmd/webshare-download-queue/main.go). No API, queue, or UI changes are needed.
 
 ## Run locally
 
@@ -24,7 +26,7 @@ cd ../server && go test ./... && go vet ./...
 cd ../e2e && npm ci && npx playwright install chromium && npm test
 ```
 
-Set `TEST_DATABASE_URL` for PostgreSQL integration tests. End-to-end tests require a **disposable** PostgreSQL database (`E2E_DATABASE_URL` or `TEST_DATABASE_URL`); they create and drop a uniquely named database schema, launch loopback-only fake Webshare and SFTP services, build and run the real app binary, and verify the browser flow, bounded workers, retries, and SFTP delivery. The retry-round test uses the production backoff schedule and takes several minutes. To run the browser flow against a real, small, publicly available file instead, set `E2E_LIVE_URL` to that file's complete Webshare URL; the fake services continue to provide isolated SFTP delivery and injected transfer failures.
+Set `TEST_DATABASE_URL` for PostgreSQL integration tests. End-to-end tests require a **disposable** PostgreSQL database (`E2E_DATABASE_URL` or `TEST_DATABASE_URL`); they create and drop a uniquely named database schema, launch loopback-only fake Webshare and SFTP services, build and run the real app binary, and verify the browser flow, bounded workers, retries, and SFTP delivery. The retry-round test uses the production backoff schedule and takes several minutes. To run the browser flow against a real, small, publicly available file instead, set `E2E_LIVE_URL` to its complete Webshare or Hellspy page URL. Delivery still uses the local SFTP fixture; the retry-round test is skipped in live mode.
 
 ## Container and Helm
 
