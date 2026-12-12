@@ -17,12 +17,20 @@ import (
 	"webshare-download-queue/internal/auth"
 	"webshare-download-queue/internal/config"
 	"webshare-download-queue/internal/db"
-	"webshare-download-queue/internal/downloader"
+	"webshare-download-queue/internal/hellspy"
 	"webshare-download-queue/internal/queue"
 	"webshare-download-queue/internal/sftpstore"
+	"webshare-download-queue/internal/source"
 	"webshare-download-queue/internal/webshare"
 	"webshare-download-queue/internal/webui"
 )
+
+func registeredSources(webshareURL string) source.Registry {
+	return source.Registry{
+		"webshare.cz": webshare.Client{BaseURL: webshareURL},
+		"hellspy.to":  hellspy.Client{},
+	}
+}
 
 func run(ctx context.Context, args []string) error {
 	if len(args) != 1 || (args[0] != "migrate" && args[0] != "serve") {
@@ -45,23 +53,17 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	slog.Warn("SFTP host key verification is disabled; only use a trusted network")
-	client := webshare.Client{BaseURL: cfg.WebshareURL}
+	sources := registeredSources(cfg.WebshareURL)
 	remote := sftpstore.Store{Host: cfg.SFTPHost, Port: cfg.SFTPPort, Username: cfg.SFTPUsername, Password: cfg.SFTPPassword}
-	manager := queue.NewManager(queue.Store{DB: pool}, cfg.Staging, cfg.Parallel,
-		func(ctx context.Context, j queue.Download, part, final string, p func(int64)) error {
-			url, err := client.Link(ctx, j.Ident)
-			if err != nil {
-				return err
-			}
-			return downloader.Fetch(ctx, url, part, final, j.SizeBytes, 30*time.Second, p)
-		}, func(ctx context.Context, j queue.Download, dir string, p func(int64)) (string, error) {
+	manager := queue.NewManager(queue.Store{DB: pool}, cfg.Staging, cfg.Parallel, queue.FetchFrom(sources),
+		func(ctx context.Context, j queue.Download, dir string, p func(int64)) (string, error) {
 			return remote.Upload(ctx, j.StagingFile, dir, j.Name, j.SizeBytes, p)
 		})
 	assets, err := webui.Files()
 	if err != nil {
 		return err
 	}
-	srv := &http.Server{Addr: cfg.Listen, Handler: api.New(queue.Store{DB: pool}, manager, auth.New(pool, cfg.Password, cfg.Trusted), client.Info, assets),
+	srv := &http.Server{Addr: cfg.Listen, Handler: api.New(queue.Store{DB: pool}, manager, auth.New(pool, cfg.Password, cfg.Trusted), sources, assets),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}
 	g, run := errgroup.WithContext(ctx)
 	g.Go(func() error { return manager.Run(run) })

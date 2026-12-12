@@ -52,7 +52,7 @@ test('sign in, remember the browser, manage paths and deliver without overwritin
   await expect(dialog.getByText(`${remoteDir}/nested`, { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
   const add = async () => {
-    await page.getByLabel('Webshare URL').fill(live || fixture('ok1'));
+    await page.getByLabel('Download URL').fill(live || fixture('ok1'));
     await page.getByRole('button', { name: 'Add to queue' }).click();
   };
   await page.getByLabel('Destination path').selectOption({ label: 'Delivery' });

@@ -16,7 +16,7 @@ import (
 
 	"webshare-download-queue/internal/auth"
 	"webshare-download-queue/internal/queue"
-	"webshare-download-queue/internal/webshare"
+	"webshare-download-queue/internal/source"
 )
 
 type endpoint func(http.ResponseWriter, *http.Request) error
@@ -42,13 +42,13 @@ func body(w http.ResponseWriter, r *http.Request, v any) error {
 	return nil
 }
 
-var errUpstream = errors.New("webshare metadata service unavailable")
+var errUpstream = errors.New("file metadata service unavailable")
 
 func handleError(w http.ResponseWriter, err error) {
 	code := http.StatusInternalServerError
 	message := err.Error()
 	switch {
-	case errors.Is(err, queue.ErrInvalid), errors.Is(err, webshare.ErrPermanent):
+	case errors.Is(err, queue.ErrInvalid), errors.Is(err, source.ErrPermanent):
 		code = 400
 	case errors.Is(err, auth.ErrPassword), errors.Is(err, auth.ErrUnauthorized):
 		code = 401
@@ -62,7 +62,7 @@ func handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, errUpstream):
 		code = 502
 		message = errUpstream.Error()
-		slog.Warn("Webshare info failed", "error", err)
+		slog.Warn("file metadata lookup failed", "error", err)
 	default:
 		message = "internal server error"
 		slog.Error("request failed", "error", err)
@@ -81,7 +81,7 @@ func id(r *http.Request) (int64, error) {
 }
 
 // New constructs the HTTP handler. Lookups and static files can be substituted in tests.
-func New(store queue.Store, m *queue.Manager, s *auth.Service, info func(context.Context, string) (webshare.Info, error), assets fs.FS) http.Handler {
+func New(store queue.Store, m *queue.Manager, s *auth.Service, sources source.Registry, assets fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /up", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
 	api := http.NewServeMux()
@@ -173,21 +173,21 @@ func New(store queue.Store, m *queue.Manager, s *auth.Service, info func(context
 		if err := body(w, r, &data); err != nil {
 			return err
 		}
-		ident, err := webshare.ParseURL(data.URL)
+		file, err := sources.Parse(data.URL)
 		if err != nil {
-			return fmt.Errorf("%w: %v", queue.ErrInvalid, err)
+			return err
 		}
 		if data.PathID <= 0 {
 			return fmt.Errorf("%w: choose a destination", queue.ErrInvalid)
 		}
-		meta, err := info(r.Context(), ident)
+		meta, err := file.Info(r.Context())
 		if err != nil {
-			if errors.Is(err, webshare.ErrPermanent) {
+			if errors.Is(err, source.ErrPermanent) {
 				return err
 			}
 			return fmt.Errorf("%w: %w", errUpstream, err)
 		}
-		n, err := store.Add(r.Context(), ident, data.URL, meta.Name, meta.Size, data.PathID)
+		n, err := store.Add(r.Context(), file.Host, file.Ident, data.URL, meta.Name, meta.Size, data.PathID)
 		if err != nil {
 			return err
 		}

@@ -4,7 +4,7 @@ import '../src/app';
 
 const movies = { id: 21, name: 'Movies', path: '/media/movies' };
 const shows = { id: 75, name: 'Shows', path: '/media/shows' };
-const url = 'https://webshare.cz/#/file/demo/example';
+const url = 'https://hellspy.to/video/84864e299028473a/2461091';
 
 function item(id: number, status: string, name: string) {
   return {
@@ -128,10 +128,10 @@ describe('destinations and submissions', () => {
     await screen.findByRole('option', { name: 'Shows' });
     expect(screen.getByLabelText('Destination path')).toHaveProperty('value', String(shows.id));
     intercept = r => r.method === 'POST' ? json({ error: 'File unavailable' }, 422) : undefined;
-    enter(screen.getByLabelText('Webshare URL'), url);
+    enter(screen.getByLabelText('Download URL'), url);
     fireEvent.click(button('Add to queue'));
     expect((await screen.findByRole('alert')).textContent).toContain('File unavailable');
-    expect(screen.getByLabelText('Webshare URL')).toHaveProperty('value', url);
+    expect(screen.getByLabelText('Download URL')).toHaveProperty('value', url);
     intercept = r => {
       if (r.method !== 'POST') return;
       downloads = [item(1, 'queued', 'example.mkv')];
@@ -140,7 +140,7 @@ describe('destinations and submissions', () => {
     fireEvent.click(button('Add to queue'));
     await screen.findByRole('article', { name: 'example.mkv' });
     expect(calls('POST', '/api/downloads').at(-1)?.body).toEqual({ url, pathId: shows.id });
-    expect(screen.getByLabelText('Webshare URL')).toHaveProperty('value', '');
+    expect(screen.getByLabelText('Download URL')).toHaveProperty('value', '');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

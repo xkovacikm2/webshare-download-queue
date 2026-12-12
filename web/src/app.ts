@@ -231,8 +231,8 @@ class QueueApp extends LitElement {
           <button @click=${this.loadPaths}>Retry paths</button></div>` : nothing}
         <form aria-labelledby="add-title" @submit=${this.addDownload}>
           <div>
-            <label for="source-url">Webshare URL</label>
-            <input id="source-url" type="url" required placeholder="https://webshare.cz/#/file/…" spellcheck="false"
+            <label for="source-url">Download URL</label>
+            <input id="source-url" type="url" required placeholder="Paste a file URL" spellcheck="false"
               autocomplete="off" ?disabled=${this.busy} .value=${this.draft}
               @input=${(e: Event) => { this.draft = (e.currentTarget as HTMLInputElement).value; }}>
           </div>
