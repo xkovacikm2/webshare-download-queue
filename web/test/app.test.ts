@@ -193,6 +193,29 @@ describe('destinations and submissions', () => {
 });
 
 describe('live queue', () => {
+  it('clears completed history from the section header and allows retry after an error', async () => {
+    downloads = [item(1, 'completed', 'first.bin'), item(2, 'queued', 'waiting.bin'), item(3, 'completed', 'last.bin')];
+    mount();
+    const completed = within(await screen.findByRole('region', { name: 'Completed' }));
+    const clear = completed.getByRole('button', { name: 'Clear all' });
+    expect(clear.closest('header')).not.toBeNull();
+    intercept = r => r.method === 'DELETE' ? json({ error: 'Could not clear history' }, 503) : undefined;
+    fireEvent.click(clear);
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not clear history');
+    expect(completed.getAllByRole('article')).toHaveLength(2);
+    intercept = r => {
+      if (r.method === 'DELETE' && r.path === '/api/downloads/completed') {
+        downloads = downloads.filter(d => d.status !== 'completed');
+        return new Response(null, { status: 204 });
+      }
+    };
+    fireEvent.click(clear);
+    await completed.findByText('No files delivered yet.');
+    expect(clear).toHaveProperty('disabled', true);
+    expect(section('Queue').getByRole('article', { name: 'waiting.bin' })).toBeDefined();
+    expect(calls('DELETE', '/api/downloads/completed')).toHaveLength(2);
+  });
+
   it('groups transfer states, displays progress and delivery details, and lets users retry, remove or cancel', async () => {
     downloads = [
       item(1, 'queued', 'queued.bin'), item(2, 'downloading', 'active.bin'),

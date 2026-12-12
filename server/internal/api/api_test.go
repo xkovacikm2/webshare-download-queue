@@ -54,6 +54,7 @@ func TestSessionAndQueueAPI(t *testing.T) {
 	}
 	req("GET", "/up", "", 200)
 	req("GET", "/api/downloads", "", 401)
+	req("DELETE", "/api/downloads/completed", "", 401)
 	if !strings.Contains(req("GET", "/another/spa/route", "", 200).Body.String(), "queue UI") {
 		t.Fatal("missing SPA")
 	}
@@ -77,6 +78,13 @@ func TestSessionAndQueueAPI(t *testing.T) {
 	const hellspy = `{"url":"https://hellspy.to/video/84864e299028473a/2461091","pathId":1}`
 	req("POST", "/api/downloads", hellspy, 201)
 	req("POST", "/api/downloads", hellspy, 409)
+	// Both queued files also have a previous successful delivery.
+	if _, err := pool.Exec(t.Context(), `INSERT INTO downloads(ident,source_host,source_url,name,size_bytes,path_id,status)
+		SELECT ident,source_host,source_url,name,size_bytes,path_id,'completed' FROM downloads`); err != nil {
+		t.Fatal(err)
+	}
+	req("DELETE", "/api/downloads/completed", "", 204)
+	req("DELETE", "/api/downloads/completed", "", 204)
 	items, err := store.List(t.Context())
 	if err != nil || len(items) != 2 || items[1].SourceURL != "https://hellspy.to/video/84864e299028473a/2461091" {
 		t.Fatalf("queued sources: %+v, %v", items, err)

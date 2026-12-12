@@ -81,6 +81,11 @@ test('sign in, remember the browser, manage paths and deliver without overwritin
   await dialog.getByRole('button', { name: 'Delete Delivery' }).click();
   await expect(dialog.getByRole('button', { name: 'Edit Delivery' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Close' }).click();
+  await completed.getByRole('button', { name: 'Clear all' }).click();
+  await expect(completed.getByRole('article')).toHaveCount(0);
+  await withSftp(async client => {
+    expect((await client.stat(delivered.destPath)).size).toBe(delivered.sizeBytes);
+  });
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
 });

@@ -180,13 +180,16 @@ class QueueApp extends LitElement {
     });
   }
 
-  private updateDownload(item: Download, action: QueueAction) {
+  private changeDownloads(path: string, method: 'POST' | 'DELETE') {
     return this.perform(async signal => {
-      const path = `/downloads/${encodeURIComponent(item.id)}`;
-      if (action === 'requeue') await change(`${path}/requeue`, 'POST', signal);
-      else await change(path, 'DELETE', signal);
+      await change(path, method, signal);
       if (!signal.aborted) await this.loadDownloads(true);
     });
+  }
+
+  private updateDownload(item: Download, action: QueueAction) {
+    const path = `/downloads/${encodeURIComponent(item.id)}`;
+    return action === 'requeue' ? this.changeDownloads(`${path}/requeue`, 'POST') : this.changeDownloads(path, 'DELETE');
   }
 
   private async updatePath(command: PathCommand) {
@@ -262,7 +265,8 @@ class QueueApp extends LitElement {
         </p>` : nothing}
         ${this.downloads === null
           ? this.downloadsError ? nothing : html`<p role="status">Loading transfers…</p>`
-          : downloadSections(this.downloads, this.paths ?? [], this.busy, (item, action) => this.updateDownload(item, action))}
+          : downloadSections(this.downloads, this.paths ?? [], this.busy, (item, action) => this.updateDownload(item, action),
+            () => this.changeDownloads('/downloads/completed', 'DELETE'))}
       </main>
       ${this.dialog ? html`<paths-dialog .paths=${this.paths ?? []} .loadError=${this.pathsError}
         .retry=${() => this.loadPaths()} .runCommand=${(cmd: PathCommand) => this.updatePath(cmd)}
