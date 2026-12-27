@@ -11,6 +11,6 @@
     "@types/node": "^26.6.11",
     "@types/ssh2-sftp-client": "^9.0.6",
     "ssh2-sftp-client": "^13.0.1",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
